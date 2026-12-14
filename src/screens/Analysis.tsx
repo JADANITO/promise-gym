@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea,
+  CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea,
   ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useStore } from '../data/store';
 import { achievedReps, computeProgress, e1rm } from '../engine/progression';
 import { addDays, fmtDate, parseYmd, weekStart, ymd } from '../engine/dates';
 import { mean, movingAverage, weights as weightSeries } from '../engine/stats';
-import { bodyFatFromWaist, targetFor } from '../engine/body';
+import { bodyFatFromWaist } from '../engine/body';
 import { setsPerMuscle, volumeRange } from '../engine/schedule';
 import { TRACKED_MUSCLES, muscleLabel } from '../data/library';
 import { planSnapshot } from '../data/plan';
@@ -65,7 +65,6 @@ export function AnalysisScreen({ go }: { go: (r: string) => void }) {
       <div className="tabs">
         <button className={tab === 'strength' ? 'on' : ''} onClick={() => setTab('strength')}>Strength</button>
         <button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}>Body</button>
-        <button className={tab === 'food' ? 'on' : ''} onClick={() => setTab('food')}>Food</button>
         <button className={tab === 'muscles' ? 'on' : ''} onClick={() => setTab('muscles')}>Muscles</button>
       </div>
       {tab !== 'muscles' && (
@@ -75,7 +74,6 @@ export function AnalysisScreen({ go }: { go: (r: string) => void }) {
       )}
       {tab === 'strength' && <Strength range={range} />}
       {tab === 'body' && <Body range={range} go={go} />}
-      {tab === 'food' && <Food range={range} />}
       {tab === 'muscles' && <Muscles />}
     </div>
   );
@@ -345,82 +343,6 @@ function Body({ range, go }: { range: Range; go: (r: string) => void }) {
       </div>
       <TapeCard />
       <button className="btn block" onClick={() => go('photos')}>📷 Progress photos ({s.photos.length})</button>
-    </div>
-  );
-}
-
-function Food({ range }: { range: Range }) {
-  const s = useStore();
-  const u = s.settings.units;
-  const today = ymd();
-  const from = rangeStart(range, today);
-  const ci = Object.values(s.checkIns).filter(c => c.date >= from && c.date <= today).sort((a, b) => a.date.localeCompare(b.date));
-  const data = ci.filter(c => c.calories != null || c.protein != null).map(c => {
-    const t = targetFor(s.weeklyTargets, c.date);
-    return { t: ts(c.date), date: c.date, kcal: c.calories, protein: c.protein, kcalTarget: t?.kcal, proteinTarget: t?.protein };
-  });
-  const ws = weightSeries(Object.values(s.checkIns));
-  const weeks = [...new Set(data.map(p => weekStart(p.date)))].sort().reverse().map(w => {
-    const inW = data.filter(p => weekStart(p.date) === w);
-    const thisW = mean(ws.filter(p => weekStart(p.date) === w).map(p => p.value));
-    const prevW = mean(ws.filter(p => weekStart(p.date) === addDays(w, -7)).map(p => p.value));
-    return {
-      w,
-      kcal: mean(inW.map(p => p.kcal).filter((v): v is number => v != null)),
-      protein: mean(inW.map(p => p.protein).filter((v): v is number => v != null)),
-      change: thisW != null && prevW != null ? thisW - prevW : null,
-      maintenance: s.weeklyTargets.find(t => t.weekStart === w)?.maintenance,
-    };
-  });
-  const target = targetFor(s.weeklyTargets, today);
-
-  if (!data.length) return <div className="card muted">Log protein (and calories if you can) each day and your intake shows up here.</div>;
-
-  const chart = (key: 'protein' | 'kcal', tKey: 'proteinTarget' | 'kcalTarget', title: string, unit: string) => (
-    <div className="card">
-      <div className="row between"><h3 className="bold">{title}</h3><span className="muted small">{unit}</span></div>
-      <div className="legend mt"><span style={{ ['--c' as string]: C1 }}>Logged</span><span style={{ ['--c' as string]: '#f4f6f8' }}>Weekly target</span></div>
-      <div className="chart" style={{ height: 200 }}>
-        <ResponsiveContainer>
-          <ComposedChart data={data.filter(d => d[key] != null || d[tKey] != null)} margin={{ top: 16, right: 12, left: -4, bottom: 0 }} barCategoryGap={2}>
-            <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis dataKey="date" tickFormatter={d => fmtDate(d)} {...axisProps} minTickGap={24} />
-            <YAxis {...axisProps} width={52} />
-            <Tooltip cursor={{ fill: 'rgba(255,255,255,0.05)' }} content={<ChartTip fmt={(_, v) => `${v.toLocaleString()} ${unit}`} />} />
-            <Bar dataKey={key} name={title} fill={C1} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-            <Line dataKey={tKey} name="Target" type="stepAfter" stroke="#f4f6f8" strokeDasharray="6 4" strokeWidth={2} dot={false} isAnimationActive={false} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="stack">
-      {target && (
-        <div className="card tight accent small">
-          This week: <b>{target.kcal.toLocaleString()} kcal</b> and <b>{target.protein}g protein</b>. Maintenance ~{target.maintenance.toLocaleString()} kcal ({target.method === 'adaptive' ? 'learned from your data' : target.method === 'trend' ? 'steered by your weight trend' : 'starting estimate'}).
-        </div>
-      )}
-      {chart('protein', 'proteinTarget', 'Protein', 'g')}
-      {chart('kcal', 'kcalTarget', 'Calories', 'kcal')}
-      <h2 className="section-title">By week</h2>
-      <div className="card tight">
-        <table style={tableStyle}>
-          <thead><tr><th align="left">Week of</th><th align="right">kcal</th><th align="right">Protein</th><th align="right">Weight Δ</th><th align="right">Maint.</th></tr></thead>
-          <tbody>
-            {weeks.map(w => (
-              <tr key={w.w}>
-                <td style={{ padding: '6px 0' }}>{fmtDate(w.w)}</td>
-                <td align="right">{w.kcal != null ? Math.round(w.kcal).toLocaleString() : '—'}</td>
-                <td align="right">{w.protein != null ? `${Math.round(w.protein)}g` : '—'}</td>
-                <td align="right">{w.change != null ? `${w.change > 0 ? '+' : ''}${toUnit(w.change, u).toFixed(1)}` : '—'}</td>
-                <td align="right">{w.maintenance != null ? w.maintenance.toLocaleString() : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

@@ -111,7 +111,7 @@ export function CoachScreen({ go }: { go: (r: string) => void }) {
       {!latest && !busy && (
         <div className="card stack">
           <p className="bold">Your weekly review lands here</p>
-          <p className="muted small">Every Sunday check-in I'll look at your lifts, volume, bodyweight, protein, sleep and calories and tell you what to change for the week ahead.</p>
+          <p className="muted small">Every Sunday check-in I'll look at your lifts, volume and bodyweight and tell you what to change for the week ahead.</p>
         </div>
       )}
       {latest && <ReportCard r={latest} />}

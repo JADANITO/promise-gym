@@ -68,10 +68,6 @@ function useBackgroundChecks() {
         const who = s.profile.name?.trim() || 'you';
         void notify(dayPart(now) === 'morning' ? 'Good morning — log your weight' : 'Did you weigh in this morning?', `Future ${who} weighs in every morning. One tap.`, 'weigh-in');
       }
-      if (!quiet && min >= minutesOf(s.settings.caloriesTime) && ci?.protein == null && ci?.calories == null && s.notified.calories !== today) {
-        s.markNotified('calories', today);
-        void notify("Log today's protein & calories", 'Five seconds — it keeps your targets accurate.', 'calories');
-      }
       if (!quiet && weeklyCheckInDue(s, today) && min >= 9 * 60 && s.notified.checkin !== today) {
         s.markNotified('checkin', today);
         void notify('Sunday check-in', "Waist, photos and next week's targets — 2 minutes.", 'checkin');

@@ -201,7 +201,6 @@ export function SettingsScreen({ go }: { go: (r: string) => void }) {
       <div className="card stack">
         <div className="row">
           <div className="field grow"><label>Weigh-in</label><input type="time" className="input" value={st.weighInTime} onChange={e => set({ weighInTime: e.target.value })} /></div>
-          <div className="field grow"><label>Food log</label><input type="time" className="input" value={st.caloriesTime} onChange={e => set({ caloriesTime: e.target.value })} /></div>
         </div>
         <div className="row">
           <div className="field grow"><label>Coach report day</label>
@@ -216,8 +215,7 @@ export function SettingsScreen({ go }: { go: (r: string) => void }) {
         )}
         <p className="tiny muted">Web apps can only notify reliably while open. For guaranteed daily reminders, add them to your phone's calendar:</p>
         <div className="row wrap">
-          <button className="btn sm grow" onClick={() => download('promise-weigh-in.ics', reminderIcs('Weigh in', st.weighInTime, 'Open Promise: weigh in and log hours slept.'), 'text/calendar')}>📅 Weigh-in</button>
-          <button className="btn sm grow" onClick={() => download('promise-food.ics', reminderIcs('Log protein & calories', st.caloriesTime, "Open Promise and log today's protein and calories."), 'text/calendar')}>📅 Food log</button>
+          <button className="btn sm grow" onClick={() => download('promise-weigh-in.ics', reminderIcs('Weigh in', st.weighInTime, 'Open Promise and weigh in.'), 'text/calendar')}>📅 Weigh-in</button>
         </div>
       </div>
 

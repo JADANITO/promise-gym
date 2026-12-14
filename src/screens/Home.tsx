@@ -3,10 +3,10 @@ import { useStore } from '../data/store';
 import { dayPart, greeting, missedWeighInQuote, quoteFor, type QuoteVars } from '../data/quotes';
 import { PHASE_LABEL, planSnapshot, weeklyCheckInDue } from '../data/plan';
 import { PROGRAM_VERSION } from '../data/program';
-import { addDays, daysBetween, fmtDate, minutesOf, parseYmd, weekStart, ymd } from '../engine/dates';
+import { addDays, daysBetween, fmtDate, parseYmd, weekStart, ymd } from '../engine/dates';
 import { DELOAD_DAYS, analyzePlateau, nextTemplate, phaseWeek, plateauCheckDue } from '../engine/phases';
 import { DAY_NAMES, eventOn, plannedFor, promisesFor, weekPlan, type PlanDay } from '../engine/schedule';
-import { NumberField, Sheet, WeightInput } from '../components/ui';
+import { Sheet, WeightInput } from '../components/ui';
 import { PHASE_COLOR } from '../components/plan';
 import { fmtBw, fmtRateW, fmtW } from '../format';
 import type { LifeEvent } from '../types';
@@ -23,13 +23,9 @@ export function Home({ go }: { go: (r: string) => void }) {
   const vars: QuoteVars = { name: s.profile.name, goal: s.profile.goalWeight ? `${fmtW(s.profile.goalWeight, u)} at ${s.profile.goalBodyFat}%` : undefined };
   const quote = quoteFor(today, s.settings.customQuotes, vars);
   const ci = s.checkIns;
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-  const yesterday = addDays(today, -1);
-  const tracking = Object.keys(ci).some(d => d <= yesterday);
   const event = s.eventToday();
   // Ill or away: no nagging about the scale or food. Just soreness still logs as normal.
   const offPlan = !!event && event.type !== 'sore';
-  const yesterdayMissing = tracking && !offPlan && (ci[yesterday]?.calories == null && ci[yesterday]?.protein == null);
   const hasSchedule = s.settings.schedule.some(Boolean);
   const week = weekPlan(s.settings, s.sessions, today, s.lifeEvents);
   const promises = promisesFor({ settings: s.settings, sessions: s.sessions, checkIns: ci, weekly: s.weeklyCheckIns, target: plan.target, today, weekOf: today, events: s.lifeEvents });
@@ -93,8 +89,7 @@ export function Home({ go }: { go: (r: string) => void }) {
       <TodayCard go={go} week={week} />
       {hasSchedule && <WeekStrip week={week} />}
 
-      {!offPlan && (plan.target || nowMin >= minutesOf(s.settings.caloriesTime)) && <NutritionCard date={today} title="Today's food" />}
-      {yesterdayMissing && <NutritionCard date={yesterday} title="Yesterday's food (catch-up)" compact />}
+      {/* Food is tracked in MyFitnessPal, not here (Jaden, 14 Dec 2026). */}
 
       <div className="stats">
         <div className="stat">
@@ -327,7 +322,6 @@ function MorningCheckIn({ date }: { date: string }) {
   const s = useStore();
   const units = s.settings.units;
   const [kg, setKg] = useState<number | undefined>();
-  const [sleepHours, setSleepHours] = useState<number | undefined>(s.checkIns[date]?.sleepHours);
   const [confirming, setConfirming] = useState(false);
   const last = Object.values(s.checkIns).filter(c => c.bodyweight != null && c.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const morning = dayPart() === 'morning';
@@ -335,7 +329,7 @@ function MorningCheckIn({ date }: { date: string }) {
   const save = () => {
     if (kg == null || kg <= 0) return;
     if (last && Math.abs(kg - last.bodyweight!) > 3 && !confirming) { setConfirming(true); return; }
-    s.setCheckIn(date, { bodyweight: Math.round(kg * 100) / 100, sleepHours, weighInMissed: undefined });
+    s.setCheckIn(date, { bodyweight: Math.round(kg * 100) / 100, weighInMissed: undefined });
   };
   return (
     <div className="card stack">
@@ -345,12 +339,8 @@ function MorningCheckIn({ date }: { date: string }) {
           : "Enter what the scale said this morning. Don't weigh yourself now instead — after food and water it reads 1–2kg heavy and throws off your trend."}
       </p>
       <WeightInput kg={kg} onChange={k => { setKg(k); setConfirming(false); }} />
-      <div className="field">
-        <label>Hours slept last night (optional)</label>
-        <NumberField value={sleepHours} onChange={h => setSleepHours(h == null ? undefined : Math.min(16, h))} suffix="hrs" step={0.5} optional placeholder="e.g. 7.5" />
-      </div>
       <button className="btn primary block" disabled={kg == null} onClick={save}>{confirming ? 'Yes, save' : morning ? 'Save' : "Save this morning's weight"}</button>
-      <button className="btn sm ghost" onClick={() => s.setCheckIn(date, { weighInMissed: true, sleepHours })}>I missed it today</button>
+      <button className="btn sm ghost" onClick={() => s.setCheckIn(date, { weighInMissed: true })}>I missed it today</button>
       {confirming && last && (
         <p className="small" style={{ color: 'var(--warn)' }}>
           That's {fmtW(Math.abs(kg! - last.bodyweight!), units)} different from your last weigh-in ({fmtW(last.bodyweight!, units)}). Typo? Tap “Yes, save” if it's right.
