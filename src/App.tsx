@@ -46,6 +46,14 @@ function useBackgroundChecks() {
         s.restartFromToday();
         useStore.getState().setSettings({ restartsApplied: [...(s.settings.restartsApplied ?? []), ONE_OFF] });
       }
+      // Asked on 14 Dec 2026: a workout started by mistake was stuck "in progress". Cleared once, on the first open
+      // up to the 17th, and only if it was started before that request, so a real workout started later is never touched.
+      const STUCK = 'discard-stuck-2026-12-14';
+      const st = useStore.getState();
+      if (st.settings.onboarded && !(st.settings.restartsApplied ?? []).includes(STUCK) && ymd() <= '2026-12-17') {
+        if (st.active && st.active.session.startedAt < Date.UTC(2026, 11, 14, 22, 0)) st.discardWorkout();
+        useStore.getState().setSettings({ restartsApplied: [...(useStore.getState().settings.restartsApplied ?? []), STUCK] });
+      }
       s.tickPhases();
       ensureWeeklyTargets(useStore.getState());
       const now = new Date();
@@ -102,6 +110,31 @@ const TABS: { id: string; label: string; icon: Parameters<typeof Icon>[0]['name'
   { id: 'settings', label: 'Settings', icon: 'settings', match: r => r === 'settings' || r === 'setup' },
 ];
 
+/** The bar shown on every screen while a workout is open: resume it, or cancel one started by mistake. */
+function ActiveBanner({ go }: { go: (r: string) => void }) {
+  const s = useStore();
+  const [ask, setAsk] = useState(false);
+  if (!s.active) return null;
+  const ticked = s.active.session.exercises.flatMap(e => e.sets).filter(x => x.completed && !x.warmup).length;
+  const started = new Date(s.active.session.startedAt);
+  const when = ymd(started) === ymd() ? '' : ` · started ${started.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
+  if (ask) return (
+    <div className="card stack" style={{ marginBottom: 12, gap: 8 }}>
+      <p className="small">{ticked ? `Cancel this workout? The ${ticked} set${ticked === 1 ? '' : 's'} you ticked won't be saved.` : "Cancel this workout? Nothing's been ticked, so nothing is lost."}</p>
+      <div className="row">
+        <button className="btn danger grow" onClick={() => { s.discardWorkout(); setAsk(false); }}>Yes, cancel it</button>
+        <button className="btn grow" onClick={() => setAsk(false)}>Keep it</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="row" style={{ marginBottom: 12, gap: 8 }}>
+      <button className="btn primary grow" onClick={() => go('workout')}>Workout in progress{when} — resume</button>
+      <button className="btn sm" onClick={() => setAsk(true)} aria-label="Cancel the workout in progress">Cancel</button>
+    </div>
+  );
+}
+
 export default function App() {
   const [route, go] = useHashRoute();
   const onboarded = useStore(s => s.settings.onboarded);
@@ -133,9 +166,7 @@ export default function App() {
   return (
     <>
       <div className={`app ${inWorkout ? 'workout' : ''}`}>
-        {active && !inWorkout && (
-          <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => go('workout')}>Workout in progress — tap to resume</button>
-        )}
+        {active && !inWorkout && <ActiveBanner go={go} />}
         {screen}
       </div>
       {!inWorkout && (
