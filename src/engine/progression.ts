@@ -231,9 +231,22 @@ export function learnDrops(history: LoggedExercise[], sets: number): number[] {
   });
 }
 
-/** Per-set rep targets: set 1 is the progression target; later sets expect the usual drop-off. */
+/**
+ * Per-set rep targets: set 1 is the progression target; later sets expect the usual drop-off. Every set is taken
+ * to failure, so a target never goes up from one set to the next and never drops by more than 2 (Jaden, 14 Dec 2026).
+ */
 export function setTargets(first: number, drops: number[], sets: number, technique: Technique = 'straight'): number[] {
-  return Array.from({ length: sets }, (_, k) => (technique === 'myo-match' || k === 0 ? first : Math.max(1, first - (drops[k] ?? k))));
+  const out: number[] = [];
+  for (let k = 0; k < sets; k++) {
+    if (technique === 'myo-match' || k === 0) { out.push(first); continue; }
+    out.push(nextSetTarget(out[k - 1], (drops[k] ?? k) - (drops[k - 1] ?? k - 1)));
+  }
+  return out;
+}
+
+/** The next set's target from the previous set (its reps if done, else its target): down by the usual step, 0–2. */
+export function nextSetTarget(prev: number, step: number): number {
+  return Math.max(1, prev - clamp(Math.round(step), 0, 2));
 }
 
 /** Epley estimated one-rep max. */

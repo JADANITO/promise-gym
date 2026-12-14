@@ -124,7 +124,7 @@ textarea.input { padding: 12px 14px; min-height: 80px; }
 .set-w b { color: var(--text); font-size: 17px; }
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper button { width: 40px; height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); font-size: 22px; font-weight: 700; }
-.stepper input { width: 46px; height: 48px; text-align: center; font-size: 22px; font-weight: 800; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); }
+.stepper input { width: 46px; height: 48px; text-align: center; font-size: 22px; font-weight: 800; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); padding: 0; }
 .check { width: 50px; height: 52px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface-2); font-size: 24px; font-weight: 900; color: var(--muted); }
 .check.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* Logbook layout: last week beside today, warm-ups in their own amber box, finished work folds away. */
@@ -145,7 +145,7 @@ textarea.input { padding: 12px 14px; min-height: 80px; }
 .lb-target span.beat { color: var(--good); font-weight: 800; font-size: 12px; }
 .lb-row .stepper { gap: 3px; }
 .lb-row .stepper button { width: 36px; height: 44px; font-size: 20px; border-radius: 11px; }
-.lb-row .stepper input { width: 42px; height: 44px; font-size: 19px; border-radius: 11px; }
+.lb-row .stepper input { width: 44px; height: 44px; font-size: 19px; border-radius: 11px; padding: 0; letter-spacing: -0.04em; min-width: 0; }
 .lb-row .check { width: 46px; height: 46px; font-size: 20px; border-radius: 13px; }
 .wu-box { margin: 10px 12px 4px; background: rgba(255, 181, 71, 0.08); border: 1px solid rgba(255, 181, 71, 0.35); border-radius: 12px; padding: 6px 10px; }
 .wu-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 2px; }

@@ -8,7 +8,7 @@ import type {
   NutritionPhase, NutritionPhaseType, Phase, Photo, Profile, Settings, TemplateExercise, WeeklyCheckIn, WeeklyTarget, WorkoutSession,
   WorkoutTemplate,
 } from '../types';
-import { computeProgress, learnDrops, planExercise, setTargets, targetAfterIncrease } from '../engine/progression';
+import { computeProgress, learnDrops, nextSetTarget, planExercise, setTargets, targetAfterIncrease } from '../engine/progression';
 import { deloadFinished, deloadPrescription, roundTo } from '../engine/phases';
 import { addDays, daysBetween, parseYmd, weekStart, ymd } from '../engine/dates';
 import { DAY_NAMES, eventOn, plannedFor, plannedPerWeek } from '../engine/schedule';
@@ -118,6 +118,8 @@ interface Actions {
   updateActive: (fn: (a: ActiveWorkout) => void) => void;
   completeSet: (exId: string, setId: string) => boolean;
   retarget: (exId: string) => void;
+  /** Change an exercise's rep range: this workout only, or also in its workout template for every session after. */
+  setRepRange: (exId: string, repMin: number, repMax: number, always: boolean) => void;
   setIncreaseWeight: (exId: string, kg: number) => void;
   applyWeight: (exId: string, kg: number, mode: 'working' | 'today') => void;
   setStation: (exId: string, station: CableStation) => void;
@@ -366,16 +368,22 @@ export const useStore = create<Store>()(
         };
       };
 
-      /** Re-aim sets 2+ once set 1 is done: myo-match copies it, straight sets expect the usual drop. */
+      /**
+       * Re-aim the sets not done yet, each from the set before it (its real reps once done): myo-match copies set 1;
+       * straight sets go down by the usual drop, never up and never by more than 2 a set, since every set is to failure.
+       */
       const retargetIn = (e: ActiveExercise) => {
         const working = e.sets.filter(s => !s.warmup);
+        const myo = (e.technique ?? 'straight') === 'myo-match';
         const first = working[0];
-        const base = first?.completed ? first.reps : e.targetReps;
-        const targets = setTargets(base, e.drops, working.length, e.technique ?? 'straight');
+        const myoBase = first?.completed ? first.reps : e.targetReps;
+        let prev = 0;
         working.forEach((s, i) => {
-          if (i === 0 || s.completed) return;
-          s.targetReps = targets[i] ?? targets[targets.length - 1];
-          s.reps = s.targetReps;
+          if (!s.completed && i > 0) {
+            s.targetReps = myo ? myoBase : nextSetTarget(prev, (e.drops[i] ?? i) - (e.drops[i - 1] ?? i - 1));
+            s.reps = s.targetReps;
+          }
+          prev = s.completed ? s.reps : s.targetReps;
         });
       };
 
@@ -441,13 +449,29 @@ export const useStore = create<Store>()(
             if (!e || !s) return;
             s.completed = !s.completed;
             nowDone = s.completed;
-            if (!s.warmup && e.sets.filter(x => !x.warmup)[0]?.id === setId) retargetIn(e);
+            if (!s.warmup) retargetIn(e);
           });
           return nowDone;
         },
         retarget: exId => mutate(d => {
           const e = d.active?.session.exercises.find(x => x.id === exId);
           if (e) retargetIn(e);
+        }),
+        setRepRange: (exId, repMin, repMax, always) => mutate(d => {
+          const a = d.active, e = a?.session.exercises.find(x => x.id === exId);
+          if (!a || !e || repMin < 1 || repMax < repMin) return;
+          e.repMin = repMin; e.repMax = repMax;
+          const first = e.sets.filter(s => !s.warmup)[0];
+          const t = Math.min(repMax, Math.max(repMin, e.targetReps));
+          e.targetReps = t;
+          if (first && !first.completed) { first.targetReps = t; first.reps = t; }
+          retargetIn(e);
+          if (always) {
+            const tpl = d.templates.find(x => x.id === a.session.templateId);
+            const te = tpl?.exercises.find(x => x.id === e.source.id) ?? tpl?.exercises.find(x => x.exerciseId === e.exerciseId);
+            if (te) { te.repMin = repMin; te.repMax = repMax; }
+            e.source = { ...e.source, repMin, repMax };
+          }
         }),
 
         setIncreaseWeight: (exId, kg) => mutate(d => {

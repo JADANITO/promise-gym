@@ -207,6 +207,11 @@ describe('per-set targets', () => {
     expect(drops).toEqual([0, 2, 3]);
     expect(setTargets(10, drops, 3)).toEqual([10, 8, 7]);
   });
+  it('to failure: never up from one set to the next, and never down by more than 2', () => {
+    expect(setTargets(10, [0, 4, 5], 3)).toEqual([10, 8, 7]);
+    expect(setTargets(10, [0, 0, 0], 3)).toEqual([10, 10, 10]);
+    expect(setTargets(2, [0, 2, 4], 3)).toEqual([2, 1, 1]);
+  });
   it('myo-rep match: every set matches set 1', () => {
     expect(setTargets(11, [0, 2, 3], 3, 'myo-match')).toEqual([11, 11, 11]);
   });

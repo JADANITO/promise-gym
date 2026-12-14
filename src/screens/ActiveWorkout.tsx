@@ -129,7 +129,7 @@ function ExerciseCard({ ex, deload }: { ex: ActiveExercise; deload: boolean }) {
   const startTimer = useStore(s => s.startTimer);
   const setIncrease = useStore(s => s.setIncreaseWeight);
   const last = useLastTime(ex);
-  const [sheet, setSheet] = useState<null | 'weight' | 'rest' | 'swap' | { setId: string }>(null);
+  const [sheet, setSheet] = useState<null | 'weight' | 'rest' | 'reps' | 'swap' | { setId: string }>(null);
   const kind = ex.kind ?? 'weighted';
   const step = ex.increment ?? (kind === 'bodyweight' ? 2.5 : undefined);
   // Pre-fill the next load from this machine's step; the user can always change it.
@@ -143,7 +143,6 @@ function ExerciseCard({ ex, deload }: { ex: ActiveExercise; deload: boolean }) {
   const pickWeight = needsNewWeight && ex.firstWeight;
   const load = (kg: number) => fmtLoad(kg, kind, units);
   const myo = ex.technique === 'myo-match';
-  const firstSetId = working[0]?.id;
   const barKg = useStore(s => s.settings.barKg ?? 20);
   const partner = useStore(s => (ex.pairWith ? s.active?.session.exercises.find(e => e.id === ex.pairWith) : undefined));
   const plates = pickWeight ? null : loadingText(ex.workingWeight, ex.source.loading, barKg);
@@ -193,7 +192,7 @@ function ExerciseCard({ ex, deload }: { ex: ActiveExercise; deload: boolean }) {
   const setReps = (setId: string, fn: (r: number) => number) => {
     mutateEx(e => { const x = e.sets.find(y => y.id === setId)!; x.reps = Math.max(0, fn(x.reps)); });
     const s = ex.sets.find(y => y.id === setId);
-    if (setId === firstSetId && s?.completed) retarget(ex.id);
+    if (s?.completed && !s.warmup) retarget(ex.id);
   };
   const increaseText = kind === 'assisted'
     ? 'You hit the top of your range last time, so drop the assistance today.'
@@ -331,7 +330,7 @@ function ExerciseCard({ ex, deload }: { ex: ActiveExercise; deload: boolean }) {
             );
           })}
           {!myo && working.length > 1 && !working[0].completed && (
-            <p className="tiny muted" style={{ padding: '6px 16px' }}>Later sets expect your usual drop-off ({ex.drops.slice(1).map(d => `−${d}`).join(', ')}). They re-aim when set 1 is logged.</p>
+            <p className="tiny muted" style={{ padding: '6px 16px' }}>Every set is to failure, so each set's target comes from the one before: never higher, and at most 2 reps lower. They re-aim as you log each set.</p>
           )}
         </div>
       )}
@@ -348,6 +347,7 @@ function ExerciseCard({ ex, deload }: { ex: ActiveExercise; deload: boolean }) {
             if (idx >= 0) e.sets.splice(idx, 1);
           })}>− Set</button>
           <button className="btn sm" onClick={() => setSheet('weight')}>Weight</button>
+          <button className="btn sm" onClick={() => setSheet('reps')}>Reps</button>
           <button className="btn sm" onClick={() => setSheet('rest')}>Rest</button>
           <button className="btn sm" onClick={() => setSheet('swap')}>Swap</button>
           {working.some(s => !s.completed) && <button className="btn sm" onClick={() => doLater(ex.id)}>Later</button>}
@@ -357,6 +357,7 @@ function ExerciseCard({ ex, deload }: { ex: ActiveExercise; deload: boolean }) {
 
       <WeightSheet open={sheet === 'weight'} ex={ex} onClose={() => setSheet(null)} />
       <RestSheet open={sheet === 'rest'} ex={ex} onClose={() => setSheet(null)} onSave={sec => mutateEx(e => { e.restSec = sec; })} />
+      <RepsSheet open={sheet === 'reps'} ex={ex} onClose={() => setSheet(null)} />
       <SwapSheet open={sheet === 'swap'} ex={ex} title={title} onClose={() => setSheet(null)} />
       {typeof sheet === 'object' && sheet && <SetSheet ex={ex} setId={sheet.setId} onClose={() => setSheet(null)} />}
     </div>
@@ -458,6 +459,35 @@ function RestSheet({ open, ex, onClose, onSave }: { open: boolean; ex: ActiveExe
         </div>
         <NumberField value={sec} suffix="sec" onChange={setSec} />
         <button className="btn primary block" onClick={() => { onSave(sec ?? 90); onClose(); }}>Save for this workout</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Change the rep range: for this workout, or for every workout from now (saved in the workout). */
+function RepsSheet({ open, ex, onClose }: { open: boolean; ex: ActiveExercise; onClose: () => void }) {
+  const save = useStore(s => s.setRepRange);
+  const [min, setMin] = useState<number | undefined>(ex.repMin);
+  const [max, setMax] = useState<number | undefined>(ex.repMax);
+  useEffect(() => { if (open) { setMin(ex.repMin); setMax(ex.repMax); } }, [open, ex.repMin, ex.repMax]);
+  const ok = min != null && max != null && min >= 1 && max >= min && max <= 50;
+  const go = (always: boolean) => { if (!ok) return; save(ex.id, min!, max!, always); onClose(); };
+  return (
+    <Sheet open={open} onClose={onClose} title="Rep range">
+      <div className="stack">
+        <div className="chips">
+          {[[4, 6], [5, 8], [6, 8], [6, 10], [8, 10], [8, 12], [10, 12], [10, 15], [12, 15], [15, 20]].map(([a, b]) => (
+            <button key={`${a}-${b}`} className={`chip ${min === a && max === b ? 'on' : ''}`} onClick={() => { setMin(a); setMax(b); }}>{a}–{b}</button>
+          ))}
+        </div>
+        <div className="row">
+          <div className="field grow"><label>From</label><NumberField value={min} suffix="reps" onChange={setMin} /></div>
+          <div className="field grow"><label>To</label><NumberField value={max} suffix="reps" onChange={setMax} /></div>
+        </div>
+        {!ok && <p className="small" style={{ color: 'var(--bad)' }}>The top of the range must be at least the bottom.</p>}
+        <p className="tiny muted">Hit the top of the range on set 1 and the weight goes up next time; below the bottom, it stays put.</p>
+        <button className="btn primary block" onClick={() => go(true)}>Save for every workout</button>
+        <button className="btn block" onClick={() => go(false)}>This workout only</button>
       </div>
     </Sheet>
   );
