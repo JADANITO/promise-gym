@@ -68,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   coachTime: '19:00',
   keepAwake: true,
   timerSound: true,
+  restWarnSec: 10,
   customQuotes: [],
   onboarded: false,
 };

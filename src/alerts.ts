@@ -9,38 +9,48 @@ const ICON = `${import.meta.env.BASE_URL}icon-192.png`;
  */
 export function unlockAudio() {
   try {
+    // iPhone: 'ambient' mixes with Spotify/Apple Music instead of stopping it (the ring/silent switch still mutes it).
+    const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (as && as.type !== 'ambient') as.type = 'ambient';
     ctx ??= new AudioContext();
     if (ctx.state !== 'running') void ctx.resume().catch(() => { /* not allowed yet */ });
   } catch { /* no audio */ }
 }
 
-/** Three beeps, `delaySec` from now on the sound player's own clock. Returns the tones so they can be cancelled. */
-function tones(c: AudioContext, times: number, delaySec: number): OscillatorNode[] {
+/** A beep pattern: the end of rest is three high beeps; the get-ready warning is two quick lower ones. */
+export interface Tone { times: number; freq: number; gap: number }
+export const REST_OVER: Tone = { times: 3, freq: 880, gap: 0.35 };
+export const GET_READY: Tone = { times: 2, freq: 660, gap: 0.2 };
+
+/** The beeps, `delaySec` from now on the sound player's own clock. Returns the tones so they can be cancelled. */
+function tones(c: AudioContext, t: Tone, delaySec: number): OscillatorNode[] {
   const start = c.currentTime + 0.05 + Math.max(0, delaySec);
   const out: OscillatorNode[] = [];
-  for (let i = 0; i < times; i++) {
+  for (let i = 0; i < t.times; i++) {
+    const at = start + i * t.gap;
     const o = c.createOscillator();
     const g = c.createGain();
     o.type = 'square';
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.0001, start + i * 0.35);
-    g.gain.exponentialRampToValueAtTime(0.25, start + i * 0.35 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + i * 0.35 + 0.25);
+    o.frequency.value = t.freq;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + Math.min(0.25, t.gap - 0.05));
     o.connect(g).connect(c.destination);
-    o.start(start + i * 0.35);
-    o.stop(start + i * 0.35 + 0.3);
+    o.start(at);
+    o.stop(at + Math.min(0.3, t.gap));
     out.push(o);
   }
   return out;
 }
 
 /** Beep now. Wakes the sound player first if it fell asleep, instead of playing into nothing. */
-export function beep(times = 3) {
+export function beep(t: Tone | number = REST_OVER) {
+  const tone = typeof t === 'number' ? { ...REST_OVER, times: t } : t;
   try {
     ctx ??= new AudioContext();
     const c = ctx;
-    if (c.state === 'running') { tones(c, times, 0); return; }
-    void c.resume().then(() => { tones(c, times, 0); }).catch(() => { /* not allowed without a tap */ });
+    if (c.state === 'running') { tones(c, tone, 0); return; }
+    void c.resume().then(() => { tones(c, tone, 0); }).catch(() => { /* not allowed without a tap */ });
   } catch { /* no audio */ }
 }
 
@@ -48,10 +58,10 @@ export function beep(times = 3) {
  * Book the end-of-rest beep ahead, on the sound player's clock: it plays on time even when the page's own timers
  * are slowed down. Returns a cancel function, or null if sound isn't on (the timer's own beep is the fallback).
  */
-export function bookBeep(atMs: number, times = 3): (() => void) | null {
+export function bookBeep(atMs: number, t: Tone = REST_OVER): (() => void) | null {
   try {
     if (!ctx || ctx.state !== 'running') return null;
-    const nodes = tones(ctx, times, (atMs - Date.now()) / 1000);
+    const nodes = tones(ctx, t, (atMs - Date.now()) / 1000);
     return () => nodes.forEach(o => { try { o.stop(); } catch { /* already stopped */ } });
   } catch { return null; }
 }

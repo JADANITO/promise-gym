@@ -177,6 +177,13 @@ textarea.input { padding: 12px 14px; min-height: 80px; }
 .timer-inner { max-width: 520px; margin: 0 auto; }
 .timer-clock { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
 .timer-clock.done { color: var(--accent); }
+/* Get ready (the last few seconds) pulses amber; rest over flashes the accent, so it shows even without sound. */
+.timer-bar.ready { border-top-color: var(--warn); animation: tb-ready 1s ease-in-out infinite; }
+.timer-bar.ready .timer-clock { color: var(--warn); }
+.timer-bar.over { animation: tb-over 0.5s ease-in-out 6; }
+@keyframes tb-ready { 50% { background: color-mix(in srgb, var(--warn) 18%, var(--surface)); } }
+@keyframes tb-over { 50% { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); } }
+@media (prefers-reduced-motion: reduce) { .timer-bar.ready, .timer-bar.over { animation: none; } }
 .progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin: 8px 0; }
 .progress > div { height: 100%; background: var(--accent); transition: width 0.25s linear; }
 .workout-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: rgba(11,13,16,0.95); border-top: 1px solid var(--border); padding: 10px 16px calc(10px + var(--safe-b)); }

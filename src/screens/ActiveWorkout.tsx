@@ -3,7 +3,7 @@ import { trackHistory, useStore, type ActiveExercise } from '../data/store';
 import type { CableStation, LoggedSet, WorkoutSession } from '../types';
 import { ExercisePicker, NumberField, Sheet, WeightInput } from '../components/ui';
 import { fmtClock, fmtDuration, fmtLoad, fmtLoadShort, fmtW, uid } from '../format';
-import { beep, bookBeep, notify, unlockAudio, vibrate } from '../alerts';
+import { GET_READY, beep, bookBeep, notify, unlockAudio, vibrate } from '../alerts';
 import { loadingText } from '../engine/warmup';
 import { SUPERSET_SWITCH_SEC } from '../engine/timecut';
 
@@ -544,6 +544,9 @@ function FinishSheet({ open, onClose, remainingSets, onDone }: { open: boolean; 
 function RestTimerBar() {
   const timer = useStore(s => s.timer)!;
   const sound = useStore(s => s.settings.timerSound);
+  const warnSec = useStore(s => s.settings.restWarnSec ?? 10);
+  const tipHidden = useStore(s => !!s.settings.silentTipHidden);
+  const setSettings = useStore(s => s.setSettings);
   const adjust = useStore(s => s.adjustTimer);
   const toggle = useStore(s => s.togglePauseTimer);
   const clear = useStore(s => s.clearTimer);
@@ -552,6 +555,8 @@ function RestTimerBar() {
 
   const leftMs = timer.pausedLeft ?? Math.max(0, (timer.endAt ?? Date.now()) - Date.now());
   const done = timer.pausedLeft == null && leftMs <= 0;
+  const getReady = !done && timer.pausedLeft == null && warnSec > 0 && leftMs <= warnSec * 1000;
+  const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 
   useEffect(() => {
     const t = setInterval(() => force(x => x + 1), 250);
@@ -577,6 +582,17 @@ function RestTimerBar() {
     return () => { clearTimeout(t); if (Date.now() < timer.endAt! - 300) cancelBooked?.(); };
   }, [timer.endAt, timer.label, sound]);
 
+  // The get-ready double beep, warnSec before the end, so you're in position for the next set. Booked ahead the
+  // same way; only when the rest is longer than the warning plus a moment, so short rests don't double up.
+  useEffect(() => {
+    if (timer.endAt == null || !sound || warnSec <= 0) return;
+    const warnAt = timer.endAt - warnSec * 1000, ms = warnAt - Date.now();
+    if (ms <= 500) return;
+    const cancelBooked = ms > 1500 ? bookBeep(warnAt, GET_READY) : null;
+    const t = cancelBooked ? null : setTimeout(() => beep(GET_READY), ms);
+    return () => { if (t) clearTimeout(t); if (Date.now() < warnAt - 300) cancelBooked?.(); };
+  }, [timer.endAt, sound, warnSec]);
+
   // Auto-hide a finished timer after a while.
   useEffect(() => {
     if (!done) return;
@@ -586,16 +602,22 @@ function RestTimerBar() {
 
   const pct = timer.total ? Math.min(100, 100 - (leftMs / 1000 / timer.total) * 100) : 100;
   return (
-    <div className="timer-bar" role="timer" aria-live="polite">
+    <div className={`timer-bar ${getReady ? 'ready' : ''} ${done ? 'over' : ''}`} role="timer" aria-live="polite">
       <div className="timer-inner">
         <div className="row between">
           <div>
-            <div className="small muted">{done ? 'Rest over — go!' : timer.pausedLeft != null ? 'Paused' : 'Resting'} · {timer.label}</div>
+            <div className="small muted">{done ? 'Rest over — go!' : getReady ? 'Get ready' : timer.pausedLeft != null ? 'Paused' : 'Resting'} · {timer.label}</div>
             <div className={`timer-clock ${done ? 'done' : ''}`}>{fmtClock(leftMs / 1000)}</div>
           </div>
           <button className="btn sm" onClick={clear}>{done ? 'Close' : 'Skip'}</button>
         </div>
         <div className="progress"><div style={{ width: `${pct}%` }} /></div>
+        {iPhone && sound && !tipHidden && (
+          <p className="tiny muted">
+            iPhone on silent? The beeps can't play. Flip the side switch to ring: with headphones in, they come through
+            your headphones on top of your music, not out loud. <button className="btn ghost sm" onClick={() => setSettings({ silentTipHidden: true })}>Got it</button>
+          </p>
+        )}
         {!done && (
           <div className="row">
             <button className="btn grow" onClick={() => adjust(-15)}>−15s</button>
