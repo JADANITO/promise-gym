@@ -5,7 +5,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { del, get, set } from 'idb-keyval';
 import type {
   BodyMeasurement, CableStation, CoachReport, DailyCheckIn, Exercise, ExerciseOverride, LifeEvent, LoggedExercise, LoggedSet, Measurement, Muscle,
-  NutritionPhase, NutritionPhaseType, Phase, Photo, Profile, Settings, TemplateExercise, WeeklyCheckIn, WeeklyTarget, WorkoutSession,
+  NutritionPhase, NutritionPhaseType, Phase, Photo, Profile, Settings, Technique, TemplateExercise, WeeklyCheckIn, WeeklyTarget, WorkoutSession,
   WorkoutTemplate,
 } from '../types';
 import { computeProgress, learnDrops, nextSetTarget, planExercise, setTargets, targetAfterIncrease } from '../engine/progression';
@@ -118,8 +118,8 @@ interface Actions {
   updateActive: (fn: (a: ActiveWorkout) => void) => void;
   completeSet: (exId: string, setId: string) => boolean;
   retarget: (exId: string) => void;
-  /** Change an exercise's rep range: this workout only, or also in its workout template for every session after. */
-  setRepRange: (exId: string, repMin: number, repMax: number, always: boolean) => void;
+  /** Change an exercise's rep range and set style: this workout only, or also in its workout for every session after. */
+  setRepRange: (exId: string, repMin: number, repMax: number, always: boolean, technique?: Technique) => void;
   setIncreaseWeight: (exId: string, kg: number) => void;
   applyWeight: (exId: string, kg: number, mode: 'working' | 'today') => void;
   setStation: (exId: string, station: CableStation) => void;
@@ -457,10 +457,12 @@ export const useStore = create<Store>()(
           const e = d.active?.session.exercises.find(x => x.id === exId);
           if (e) retargetIn(e);
         }),
-        setRepRange: (exId, repMin, repMax, always) => mutate(d => {
+        setRepRange: (exId, repMin, repMax, always, technique) => mutate(d => {
           const a = d.active, e = a?.session.exercises.find(x => x.id === exId);
           if (!a || !e || repMin < 1 || repMax < repMin) return;
           e.repMin = repMin; e.repMax = repMax;
+          const tech = technique === 'myo-match' ? 'myo-match' : technique === 'straight' ? undefined : e.technique;
+          e.technique = tech;
           const first = e.sets.filter(s => !s.warmup)[0];
           const t = Math.min(repMax, Math.max(repMin, e.targetReps));
           e.targetReps = t;
@@ -469,8 +471,8 @@ export const useStore = create<Store>()(
           if (always) {
             const tpl = d.templates.find(x => x.id === a.session.templateId);
             const te = tpl?.exercises.find(x => x.id === e.source.id) ?? tpl?.exercises.find(x => x.exerciseId === e.exerciseId);
-            if (te) { te.repMin = repMin; te.repMax = repMax; }
-            e.source = { ...e.source, repMin, repMax };
+            if (te) { te.repMin = repMin; te.repMax = repMax; te.technique = tech; }
+            e.source = { ...e.source, repMin, repMax, technique: tech };
           }
         }),
 

@@ -469,12 +469,20 @@ function RepsSheet({ open, ex, onClose }: { open: boolean; ex: ActiveExercise; o
   const save = useStore(s => s.setRepRange);
   const [min, setMin] = useState<number | undefined>(ex.repMin);
   const [max, setMax] = useState<number | undefined>(ex.repMax);
-  useEffect(() => { if (open) { setMin(ex.repMin); setMax(ex.repMax); } }, [open, ex.repMin, ex.repMax]);
+  const [myo, setMyo] = useState(ex.technique === 'myo-match');
+  useEffect(() => { if (open) { setMin(ex.repMin); setMax(ex.repMax); setMyo(ex.technique === 'myo-match'); } }, [open, ex.repMin, ex.repMax, ex.technique]);
   const ok = min != null && max != null && min >= 1 && max >= min && max <= 50;
-  const go = (always: boolean) => { if (!ok) return; save(ex.id, min!, max!, always); onClose(); };
+  const go = (always: boolean) => { if (!ok) return; save(ex.id, min!, max!, always, myo ? 'myo-match' : 'straight'); onClose(); };
   return (
     <Sheet open={open} onClose={onClose} title="Rep range">
       <div className="stack">
+        <div className="field"><label>Sets</label>
+          <div className="chips">
+            <button className={`chip ${!myo ? 'on' : ''}`} onClick={() => setMyo(false)}>Straight sets</button>
+            <button className={`chip ${myo ? 'on' : ''}`} onClick={() => setMyo(true)}>Myo-rep match</button>
+          </div>
+          <p className="tiny muted">{myo ? 'Set 1 to failure, then match its reps on every other set with short rest-pauses.' : 'Every set to failure; each target comes from the set before, at most 2 reps lower.'}</p>
+        </div>
         <div className="chips">
           {[[4, 6], [5, 8], [6, 8], [6, 10], [8, 10], [8, 12], [10, 12], [10, 15], [12, 15], [15, 20]].map(([a, b]) => (
             <button key={`${a}-${b}`} className={`chip ${min === a && max === b ? 'on' : ''}`} onClick={() => { setMin(a); setMax(b); }}>{a}–{b}</button>
