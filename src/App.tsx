@@ -4,7 +4,7 @@ import { useStore } from './data/store';
 import { Icon } from './components/ui';
 import { Home } from './screens/Home';
 import { TemplateEditor, WorkoutList } from './screens/Workouts';
-import { ActiveWorkout } from './screens/ActiveWorkout';
+import { ActiveWorkout, RestTimerBar } from './screens/ActiveWorkout';
 import { SessionDetail, StartWorkout, Summary } from './screens/Session';
 import { AnalysisScreen } from './screens/Analysis';
 import { CoachScreen, generateReport } from './screens/Coach';
@@ -135,6 +135,7 @@ export default function App() {
   const [route, go] = useHashRoute();
   const onboarded = useStore(s => s.settings.onboarded);
   const active = useStore(s => !!s.active);
+  const resting = useStore(s => !!s.timer);
   useBackgroundChecks();
 
   if (!onboarded) return <div className="app"><Setup first go={go} /></div>;
@@ -161,10 +162,11 @@ export default function App() {
 
   return (
     <>
-      <div className={`app ${inWorkout ? 'workout' : ''}`}>
+      <div className={`app ${inWorkout ? 'workout' : ''} ${active && resting && !inWorkout ? 'with-timer' : ''}`}>
         {active && !inWorkout && <ActiveBanner go={go} />}
         {screen}
       </div>
+      {active && resting && !inWorkout && <RestTimerBar aboveNav />}
       {!inWorkout && (
         <nav className="nav" aria-label="Main">
           <div className="nav-inner">

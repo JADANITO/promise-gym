@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { trackHistory, useStore, type ActiveExercise } from '../data/store';
 import type { CableStation, LoggedSet, WorkoutSession } from '../types';
 import { ExercisePicker, NumberField, Sheet, WeightInput } from '../components/ui';
@@ -46,6 +46,10 @@ export function ActiveWorkout({ go }: { go: (r: string) => void }) {
 
   return (
     <div className="stack">
+      <div className="row between">
+        <button className="btn ghost sm" onClick={() => go('home')} aria-label="Go to Home. The workout stays open">‹ Home</button>
+        <span className="tiny muted">Leave and come back anytime. It keeps going</span>
+      </div>
       <div className="row between">
         <div className="grow">
           <h1 className="page-title" style={{ marginBottom: 0 }}>{session.templateName}</h1>
@@ -579,7 +583,10 @@ function FinishSheet({ open, onClose, remainingSets, onDone }: { open: boolean; 
   );
 }
 
-function RestTimerBar() {
+/** The last timer that has alerted, kept outside the bar so leaving the workout screen and coming back can't beep twice. */
+let lastAlerted: number | null = null;
+
+export function RestTimerBar({ aboveNav = false }: { aboveNav?: boolean }) {
   const timer = useStore(s => s.timer)!;
   const sound = useStore(s => s.settings.timerSound);
   const warnSec = useStore(s => s.settings.restWarnSec ?? 10);
@@ -589,7 +596,6 @@ function RestTimerBar() {
   const toggle = useStore(s => s.togglePauseTimer);
   const clear = useStore(s => s.clearTimer);
   const [, force] = useState(0);
-  const alerted = useRef<number | null>(null);
 
   const leftMs = timer.pausedLeft ?? Math.max(0, (timer.endAt ?? Date.now()) - Date.now());
   const done = timer.pausedLeft == null && leftMs <= 0;
@@ -609,8 +615,8 @@ function RestTimerBar() {
     const ms = timer.endAt - Date.now();
     const cancelBooked = sound && ms > 1500 ? bookBeep(timer.endAt) : null;
     const fire = () => {
-      if (alerted.current === timer.endAt) return;
-      alerted.current = timer.endAt;
+      if (lastAlerted === timer.endAt) return;
+      lastAlerted = timer.endAt;
       vibrate();
       if (sound && !cancelBooked) beep();
       if (document.visibilityState !== 'visible') void notify('Rest over — next set', timer.label, 'rest-timer');
@@ -640,7 +646,7 @@ function RestTimerBar() {
 
   const pct = timer.total ? Math.min(100, 100 - (leftMs / 1000 / timer.total) * 100) : 100;
   return (
-    <div className={`timer-bar ${getReady ? 'ready' : ''} ${done ? 'over' : ''}`} role="timer" aria-live="polite">
+    <div className={`timer-bar ${getReady ? 'ready' : ''} ${done ? 'over' : ''} ${aboveNav ? 'above-nav' : ''}`} role="timer" aria-live="polite">
       <div className="timer-inner">
         <div className="row between">
           <div>

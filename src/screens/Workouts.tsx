@@ -101,12 +101,14 @@ export function TemplateEditor({ id, go }: { id: string; go: (r: string) => void
         <label htmlFor="tname">Workout name</label>
         <input id="tname" className="input" placeholder="e.g. Push Day" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
       </div>
-      <p className="muted small">Drag ⋮⋮ to reorder. Changes apply to future sessions only — your history is never rewritten.</p>
+      <p className="muted small">Tap ↑ ↓ (or drag ⋮⋮) to reorder. Changes apply to future sessions only — your history is never rewritten.</p>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={draft.exercises.map(e => e.id)} strategy={verticalListSortingStrategy}>
-          {draft.exercises.map(e => (
+          {draft.exercises.map((e, i) => (
             <SortableExercise key={e.id} ex={e} title={name(e.exerciseId)} onPatch={p => patch(e.id, p)}
+              index={i} count={draft.exercises.length}
+              onMove={dir => setDraft(d => { const at = d.exercises.findIndex(x => x.id === e.id); return { ...d, exercises: arrayMove(d.exercises, at, at + dir) }; })}
               onRemove={() => setDraft(d => ({ ...d, exercises: d.exercises.filter(x => x.id !== e.id) }))} />
           ))}
         </SortableContext>
@@ -126,7 +128,7 @@ export function TemplateEditor({ id, go }: { id: string; go: (r: string) => void
   );
 }
 
-function SortableExercise({ ex, title, onPatch, onRemove }: { ex: TemplateExercise; title: string; onPatch: (p: Partial<TemplateExercise>) => void; onRemove: () => void }) {
+function SortableExercise({ ex, title, index, count, onPatch, onMove, onRemove }: { ex: TemplateExercise; title: string; index: number; count: number; onPatch: (p: Partial<TemplateExercise>) => void; onMove: (dir: -1 | 1) => void; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: ex.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.7 : 1, zIndex: isDragging ? 5 : undefined, position: 'relative' as const };
   const badRange = ex.repMax < ex.repMin;
@@ -134,7 +136,9 @@ function SortableExercise({ ex, title, onPatch, onRemove }: { ex: TemplateExerci
     <div ref={setNodeRef} style={style} className="card stack">
       <div className="row">
         <button className="drag-handle" aria-label="Drag to reorder" {...attributes} {...listeners}>⋮⋮</button>
-        <h3 className="bold grow">{title}</h3>
+        <h3 className="bold grow">{index + 1}. {title}</h3>
+        <button className="icon-btn" aria-label={`Move ${title} up`} disabled={index === 0} onClick={() => onMove(-1)}>↑</button>
+        <button className="icon-btn" aria-label={`Move ${title} down`} disabled={index === count - 1} onClick={() => onMove(1)}>↓</button>
         <button className="icon-btn" aria-label={`Remove ${title}`} onClick={onRemove}>✕</button>
       </div>
       <div className="row">

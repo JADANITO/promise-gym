@@ -73,6 +73,7 @@ h1, h2, h3, p { margin: 0; }
 .btn.sm { min-height: 40px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
 .btn:disabled { opacity: 0.4; }
 .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+.icon-btn:disabled { opacity: 0.3; }
 
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
 .pill.accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -175,6 +176,8 @@ textarea.input { padding: 12px 14px; min-height: 80px; }
   padding: 10px 16px calc(12px + var(--safe-b));
 }
 .timer-inner { max-width: 520px; margin: 0 auto; }
+.timer-bar.above-nav { bottom: calc(64px + var(--safe-b)); padding-bottom: 12px; }
+.app.with-timer { padding-bottom: calc(300px + var(--safe-b)); }
 .timer-clock { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
 .timer-clock.done { color: var(--accent); }
 /* Get ready (the last few seconds) pulses amber; rest over flashes the accent, so it shows even without sound. */
