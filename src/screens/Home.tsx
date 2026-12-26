@@ -10,6 +10,8 @@ import { Sheet, WeightInput } from '../components/ui';
 import { PHASE_COLOR } from '../components/plan';
 import { fmtBw, fmtRateW, fmtW } from '../format';
 import type { LifeEvent } from '../types';
+import { OneOffCard } from './OneOff';
+import { ONE_OFFS } from '../data/oneoff';
 import { REBUILD_WEEK, rebuildHash } from '../engine/rebuildLink';
 
 const EVENT_LABEL: Record<LifeEvent['type'], string> = { ill: 'Ill', away: 'Away', sore: 'Too sore', other: 'Off' };
@@ -86,7 +88,9 @@ export function Home({ go }: { go: (r: string) => void }) {
         </div>
       )}
 
-      <TodayCard go={go} week={week} />
+      {/* A one-off session stands in for today's planned one (an open workout still shows, so it can be resumed). */}
+      <OneOffCard go={go} />
+      {(!ONE_OFFS[today] || s.active) && <TodayCard go={go} week={week} />}
       {hasSchedule && <WeekStrip week={week} />}
 
       {/* Food is tracked in MyFitnessPal, not here (Jaden, 14 Dec 2026). */}

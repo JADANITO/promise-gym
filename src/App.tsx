@@ -12,6 +12,7 @@ import { SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { WeeklyCheckInScreen } from './screens/WeeklyCheckIn';
 import { PhotosScreen } from './screens/Photos';
+import { OneOffScreen } from './screens/OneOff';
 import { addDays, minutesOf, ymd } from './engine/dates';
 import { ensureWeeklyTargets, weeklyCheckInDue } from './data/plan';
 import { backupToGist } from './data/backup';
@@ -157,6 +158,7 @@ export default function App() {
     case 'setup': screen = <Setup go={go} />; break;
     case 'checkin': screen = <WeeklyCheckInScreen go={go} />; break;
     case 'photos': screen = <PhotosScreen go={go} />; break;
+    case 'oneoff': screen = <OneOffScreen go={go} />; break;
     default: screen = <Home go={go} />;
   }
 
