@@ -106,7 +106,8 @@ export function promisesFor(input: {
   const items = [
     { label: 'Workouts', kept: trainingDone, total: trainingDue },
     { label: 'Weigh-ins', kept: weighed, total: weighDue },
-    ...(target ? [{ label: 'Protein target', kept: proteinHit, total: proteinDue }] : []),
+    // Protein is only counted in weeks you logged any: it left the app on 14 Dec 2026, and a promise you can't log can't be kept.
+    ...(target && days.some(d => checkIns[d]?.protein != null) ? [{ label: 'Protein target', kept: proteinHit, total: proteinDue }] : []),
     ...(checkInDue ? [{ label: 'Sunday check-in', kept: checkInDone, total: 1 }] : []),
   ];
   return { kept: items.reduce((n, i) => n + i.kept, 0), total: items.reduce((n, i) => n + i.total, 0), items };

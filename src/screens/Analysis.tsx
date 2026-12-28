@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea,
+  Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea,
   ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useStore } from '../data/store';
@@ -315,6 +315,8 @@ function Body({ range, go }: { range: Range; go: (r: string) => void }) {
       </div>
       {plan.status && plan.status.status !== 'unknown' && <div className="card tight small">{plan.status.advice}</div>}
 
+      <CaloriesCard from={from} today={today} />
+
       <div className="card">
         <div className="row between"><h3 className="bold">Waist</h3><span className="muted small">{lu}</span></div>
         {waist.length < 2 ? <p className="muted small mt">Measure your waist at each Sunday check-in to see the trend.</p> : (
@@ -343,6 +345,47 @@ function Body({ range, go }: { range: Range; go: (r: string) => void }) {
       </div>
       <TapeCard />
       <button className="btn block" onClick={() => go('photos')}>📷 Progress photos ({s.photos.length})</button>
+    </div>
+  );
+}
+
+const fmtDelta = (v: number, u: string) => { const r = Math.round(v * 10) / 10; return `${r > 0 ? '+' : ''}${(r || 0).toFixed(1)}${u}`; };
+
+/** Daily calorie totals, and each week's average beside what your weight did. */
+function CaloriesCard({ from, today }: { from: string; today: string }) {
+  const s = useStore();
+  const u = s.settings.units;
+  const days = Object.values(s.checkIns).filter(c => c.calories != null && c.date >= from && c.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  const ws = weightSeries(Object.values(s.checkIns));
+  const avgW = (w: string) => mean(ws.filter(p => weekStart(p.date) === w).map(p => p.value));
+  const weeks = [...new Set(days.map(c => weekStart(c.date)))].sort().reverse().map(w => {
+    const now = avgW(w), before = avgW(addDays(w, -7));
+    const inWeek = days.filter(c => weekStart(c.date) === w);
+    return { w, n: inWeek.length, kcal: mean(inWeek.map(c => c.calories!))!, change: now != null && before != null ? now - before : null };
+  });
+  return (
+    <div className="card">
+      <div className="row between"><h3 className="bold">Calories</h3><span className="muted small">kcal a day</span></div>
+      {!days.length ? <p className="muted small mt">Add yesterday's total with your morning weight and it shows up here.</p> : <>
+        <div className="chart" style={{ height: 180 }}>
+          <ResponsiveContainer>
+            <BarChart data={days.map(c => ({ t: ts(c.date), date: c.date, kcal: c.calories }))} margin={{ top: 16, right: 12, left: -4, bottom: 0 }}>
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis dataKey="date" tickFormatter={d => fmtDate(d)} {...axisProps} minTickGap={24} />
+              <YAxis {...axisProps} width={52} />
+              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.05)' }} content={<ChartTip fmt={(_, v) => `${v.toLocaleString()} kcal`} />} />
+              <Bar dataKey="kcal" name="Eaten" fill={C1} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <table style={tableStyle} className="small mt">
+          <thead><tr><th align="left">Week of</th><th align="right">Average</th><th align="right">Days</th><th align="right">Weight</th></tr></thead>
+          <tbody>{weeks.map(w => (
+            <tr key={w.w}><td style={{ padding: '6px 0' }}>{fmtDate(w.w)}</td><td align="right">{Math.round(w.kcal).toLocaleString()}</td><td align="right">{w.n}/7</td>
+              <td align="right">{w.change != null ? fmtDelta(toUnit(w.change, u), u) : '—'}</td></tr>
+          ))}</tbody>
+        </table>
+      </>}
     </div>
   );
 }

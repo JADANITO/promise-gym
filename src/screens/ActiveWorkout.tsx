@@ -619,7 +619,8 @@ export function RestTimerBar({ aboveNav = false }: { aboveNav?: boolean }) {
       lastAlerted = timer.endAt;
       vibrate();
       if (sound && !cancelBooked) beep();
-      if (document.visibilityState !== 'visible') void notify('Rest over — next set', timer.label, 'rest-timer');
+      // Not when it's late: an iPhone freezes the app while you're away and only runs this once you're back.
+      if (document.visibilityState !== 'visible' && Date.now() < timer.endAt! + 5000) void notify('Rest over — next set', timer.label, 'rest-timer');
     };
     if (ms <= 0) { fire(); return; }
     const t = setTimeout(fire, ms);

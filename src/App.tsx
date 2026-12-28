@@ -47,6 +47,14 @@ function useBackgroundChecks() {
         s.restartFromToday();
         useStore.getState().setSettings({ restartsApplied: [...(s.settings.restartsApplied ?? []), ONE_OFF] });
       }
+      // Asked on 28 Dec 2026, after Christmas and two warm-up sessions: week 1 again from that Monday. Applied once, on
+      // the first open that week, and always dated from the Monday even if the phone picks it up a day or two later.
+      const AFTER_XMAS = 'week1-2026-12-28';
+      const s28 = useStore.getState().settings;
+      if (s28.onboarded && !(s28.restartsApplied ?? []).includes(AFTER_XMAS) && ymd() >= '2026-12-28' && ymd() <= '2027-01-03') {
+        s.restartFromToday('2026-12-28');
+        useStore.getState().setSettings({ restartsApplied: [...(s28.restartsApplied ?? []), AFTER_XMAS] });
+      }
       // Asked on 14 Dec 2026: a workout started by mistake was stuck "in progress". Cleared once, on the first open
       // up to the 17th, and only if it was started before that request, so a real workout started later is never touched.
       const STUCK = 'discard-stuck-2026-12-14';

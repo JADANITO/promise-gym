@@ -149,6 +149,8 @@ export interface DailyCheckIn {
   protein?: number;
   /** Hours slept the night before. */
   sleepHours?: number;
+  /** You don't know this day's calories: stop asking. */
+  caloriesUnknown?: boolean;
   /** You told the app you didn't weigh in this morning. */
   weighInMissed?: boolean;
   notes?: string;

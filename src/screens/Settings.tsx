@@ -221,9 +221,11 @@ export function SettingsScreen({ go }: { go: (r: string) => void }) {
             Enable notifications
           </button>
         )}
-        <p className="tiny muted">Web apps can only notify reliably while open. For guaranteed daily reminders, add them to your phone's calendar:</p>
+        <p className="tiny muted">An iPhone only lets Promise remind you while it's open. For one that always comes, say this to Siri once:</p>
+        <p className="small bold" style={{ userSelect: 'text' }}>“Remind me every day at {st.weighInTime} to weigh in and log yesterday's calories.”</p>
+        <p className="tiny muted">Or add it to your calendar:</p>
         <div className="row wrap">
-          <button className="btn sm grow" onClick={() => download('promise-weigh-in.ics', reminderIcs('Weigh in', st.weighInTime, 'Open Promise and weigh in.'), 'text/calendar')}>📅 Weigh-in</button>
+          <button className="btn sm grow" onClick={() => download('promise-weigh-in.ics', reminderIcs('Weigh in + yesterday\'s calories', st.weighInTime, 'Open Promise: weight, then yesterday\'s calories from MyFitnessPal.'), 'text/calendar')}>📅 Weigh-in</button>
         </div>
       </div>
 

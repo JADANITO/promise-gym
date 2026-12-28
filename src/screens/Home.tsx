@@ -6,7 +6,7 @@ import { PROGRAM_VERSION } from '../data/program';
 import { addDays, daysBetween, fmtDate, parseYmd, weekStart, ymd } from '../engine/dates';
 import { DELOAD_DAYS, analyzePlateau, nextTemplate, phaseWeek, plateauCheckDue } from '../engine/phases';
 import { DAY_NAMES, eventOn, plannedFor, promisesFor, weekPlan, type PlanDay } from '../engine/schedule';
-import { Sheet, WeightInput } from '../components/ui';
+import { NumberField, Sheet, WeightInput } from '../components/ui';
 import { PHASE_COLOR } from '../components/plan';
 import { fmtBw, fmtRateW, fmtW } from '../format';
 import type { LifeEvent } from '../types';
@@ -79,6 +79,8 @@ export function Home({ go }: { go: (r: string) => void }) {
       )}
 
       {ci[today]?.bodyweight == null && !offPlan && (ci[today]?.weighInMissed ? <MissedWeighIn date={today} vars={vars} /> : <MorningCheckIn date={today} />)}
+      {/* Weight is in (or missed) but yesterday's calories aren't: a small box until you add them or say you don't know. */}
+      {!offPlan && (ci[today]?.bodyweight != null || ci[today]?.weighInMissed) && <CaloriesYesterday today={today} />}
 
       {plateauCheckDue(block, today) && (
         <div className="card warn stack">
@@ -93,7 +95,7 @@ export function Home({ go }: { go: (r: string) => void }) {
       {(!ONE_OFFS[today] || s.active) && <TodayCard go={go} week={week} />}
       {hasSchedule && <WeekStrip week={week} />}
 
-      {/* Food is tracked in MyFitnessPal, not here (Jaden, 14 Dec 2026). */}
+      {/* Food is tracked in MyFitnessPal. Only the day's total comes here, the morning after (Jaden, 28 Dec 2026). */}
 
       <div className="stats">
         <div className="stat">
@@ -327,12 +329,16 @@ function MorningCheckIn({ date }: { date: string }) {
   const units = s.settings.units;
   const [kg, setKg] = useState<number | undefined>();
   const [confirming, setConfirming] = useState(false);
+  const yesterday = addDays(date, -1);
+  const [kcal, setKcal] = useState<number | undefined>(s.checkIns[yesterday]?.calories);
   const last = Object.values(s.checkIns).filter(c => c.bodyweight != null && c.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const morning = dayPart() === 'morning';
 
+  const saveKcal = () => { if (kcalOk(kcal)) s.setCheckIn(yesterday, { calories: Math.round(kcal!), caloriesUnknown: undefined }); };
   const save = () => {
     if (kg == null || kg <= 0) return;
     if (last && Math.abs(kg - last.bodyweight!) > 3 && !confirming) { setConfirming(true); return; }
+    saveKcal();
     s.setCheckIn(date, { bodyweight: Math.round(kg * 100) / 100, weighInMissed: undefined });
   };
   return (
@@ -342,14 +348,57 @@ function MorningCheckIn({ date }: { date: string }) {
         {morning ? 'After the toilet, before food or water. Same time every day.'
           : "Enter what the scale said this morning. Don't weigh yourself now instead — after food and water it reads 1–2kg heavy and throws off your trend."}
       </p>
-      <WeightInput kg={kg} onChange={k => { setKg(k); setConfirming(false); }} />
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div className="field grow"><label htmlFor="am-weight">Weight this morning</label><WeightInput id="am-weight" kg={kg} onChange={k => { setKg(k); setConfirming(false); }} /></div>
+        <div className="field grow"><label htmlFor="am-kcal">Calories yesterday</label><NumberField id="am-kcal" value={kcal} optional suffix="kcal" placeholder="total" onChange={setKcal} /></div>
+      </div>
+      <p className="tiny muted">Yesterday's total is in MyFitnessPal. You can leave it blank and add it after.</p>
       <button className="btn primary block" disabled={kg == null} onClick={save}>{confirming ? 'Yes, save' : morning ? 'Save' : "Save this morning's weight"}</button>
-      <button className="btn sm ghost" onClick={() => s.setCheckIn(date, { weighInMissed: true })}>I missed it today</button>
+      <button className="btn sm ghost" onClick={() => { saveKcal(); s.setCheckIn(date, { weighInMissed: true }); }}>I didn't weigh in today</button>
       {confirming && last && (
         <p className="small" style={{ color: 'var(--warn)' }}>
           That's {fmtW(Math.abs(kg! - last.bodyweight!), units)} different from your last weigh-in ({fmtW(last.bodyweight!, units)}). Typo? Tap “Yes, save” if it's right.
         </p>
       )}
+    </div>
+  );
+}
+
+/** A believable day's total: catches a missing or extra digit without judging a light or big day. */
+const kcalOk = (n: number | undefined) => n != null && n >= 300 && n <= 10_000;
+
+/** Yesterday's calorie total, once the weight is dealt with. Stays small, and becomes one line you can correct. */
+function CaloriesYesterday({ today }: { today: string }) {
+  const s = useStore();
+  const date = addDays(today, -1);
+  const c = s.checkIns[date];
+  const w = s.checkIns[today]?.bodyweight;
+  const u = s.settings.units;
+  const [edit, setEdit] = useState(false);
+  const [kcal, setKcal] = useState<number | undefined>(c?.calories);
+  const [kg, setKg] = useState<number | undefined>(w);
+  if (!edit && (c?.calories != null || c?.caloriesUnknown)) return (
+    <div className="card tight row between">
+      <span className="small">{w != null ? <>This morning <b>{fmtW(w, u)}</b> · </> : null}Yesterday <b>{c.calories != null ? `${c.calories.toLocaleString()} kcal` : 'not known'}</b></span>
+      <button className="btn sm ghost" onClick={() => { setKcal(c?.calories); setKg(w); setEdit(true); }}>Edit</button>
+    </div>
+  );
+  const save = () => {
+    if (!kcalOk(kcal)) return;
+    s.setCheckIn(date, { calories: Math.round(kcal!), caloriesUnknown: undefined });
+    if (edit && kg != null && kg > 0) s.setCheckIn(today, { bodyweight: Math.round(kg * 100) / 100 });
+    setEdit(false);
+  };
+  return (
+    <div className="card stack">
+      <h3 className="bold">{edit ? "Correct this morning's numbers" : "Yesterday's calories"}</h3>
+      {edit && w != null && <div className="field"><label htmlFor="ed-weight">Weight this morning</label><WeightInput id="ed-weight" kg={kg} onChange={setKg} /></div>}
+      <div className="field"><label htmlFor="yd-kcal">{fmtDate(date, { weekday: 'long' })}'s total, from MyFitnessPal</label><NumberField id="yd-kcal" value={kcal} optional suffix="kcal" placeholder="total" onChange={setKcal} /></div>
+      {kcal != null && !kcalOk(kcal) && <p className="tiny" style={{ color: 'var(--warn)' }}>That doesn't look like a full day's total. Check the digits.</p>}
+      <div className="row">
+        <button className="btn primary grow" disabled={!kcalOk(kcal)} onClick={save}>Save</button>
+        <button className="btn ghost" onClick={() => { if (!edit) s.setCheckIn(date, { caloriesUnknown: true }); setEdit(false); }}>{edit ? 'Cancel' : "I don't know"}</button>
+      </div>
     </div>
   );
 }
@@ -367,45 +416,6 @@ function MissedWeighIn({ date, vars }: { date: string; vars: QuoteVars }) {
         No weigh-in today — your trend just uses the other days.{missedThisWeek > 1 ? ` That's ${missedThisWeek} missed in the last 7 days, so tonight put the scale where you'll trip over it.` : ''} Tomorrow: toilet, scale, then breakfast.
       </p>
       <button className="btn sm ghost" onClick={() => s.setCheckIn(date, { weighInMissed: undefined })}>Actually, I did weigh in</button>
-    </div>
-  );
-}
-
-/** Today's calorie and protein targets, with quick logging. Calories are optional (light mode). */
-export function NutritionCard({ date, title, compact }: { date: string; title: string; compact?: boolean }) {
-  const s = useStore();
-  const target = planSnapshot(s, date).target;
-  const ci = s.checkIns[date];
-  const [kcal, setKcal] = useState(ci?.calories != null ? String(ci.calories) : '');
-  const [protein, setProtein] = useState(ci?.protein != null ? String(ci.protein) : '');
-  const [saved, setSaved] = useState(false);
-  const k = parseInt(kcal, 10), p = parseInt(protein, 10);
-  const save = () => {
-    s.setCheckIn(date, { calories: isNaN(k) ? undefined : k, protein: isNaN(p) ? undefined : p });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
-  };
-  const bar = (v: number | undefined, t: number | undefined) => t && v != null ? <div className="progress" style={{ margin: '4px 0 0' }}><div style={{ width: `${Math.min(100, (v / t) * 100)}%`, background: v >= t * 0.9 ? 'var(--accent)' : 'var(--warn)' }} /></div> : null;
-  return (
-    <div className="card stack">
-      <div className="row between">
-        <h3 className="bold">{title}</h3>
-        {target && !compact && <span className="small muted num">{target.kcal.toLocaleString()} kcal · {target.protein}g</span>}
-      </div>
-      <div className="row">
-        <div className="field grow">
-          <label>Protein (g){target ? ` / ${target.protein}` : ''}</label>
-          <input className="input num" inputMode="numeric" placeholder={target ? String(target.protein) : 'e.g. 150'} value={protein} onChange={e => setProtein(e.target.value)} />
-          {bar(ci?.protein, target?.protein)}
-        </div>
-        <div className="field grow">
-          <label>Calories{target ? ` / ${target.kcal.toLocaleString()}` : ''}</label>
-          <input className="input num" inputMode="numeric" placeholder="optional" value={kcal} onChange={e => setKcal(e.target.value)} />
-          {bar(ci?.calories, target?.kcal)}
-        </div>
-      </div>
-      <button className="btn primary block" disabled={isNaN(k) && isNaN(p)} onClick={save}>{saved ? 'Saved ✓' : 'Save'}</button>
-      {!compact && <p className="tiny muted">Rough is fine. Skip calories on busy days — I'll steer by your weight trend.</p>}
     </div>
   );
 }

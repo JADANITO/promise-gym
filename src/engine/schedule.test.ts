@@ -67,3 +67,13 @@ describe('program volume', () => {
     expect(p.items.find(i => i.label === 'Weigh-ins')).toMatchObject({ kept: 1, total: 3 });
   });
 });
+
+describe('promises kept without protein logging', () => {
+  const base = { settings: { schedule: [null, null, null, null, null, null, null], scheduleOverrides: {} }, sessions: [], weekly: [], today: '2026-12-30', weekOf: '2026-12-30' };
+  const target = { weekStart: '2026-12-28', kcal: 2500, protein: 180, maintenance: 2500, method: 'estimate' as const, note: '' };
+  it('leaves protein out of a week with none logged, and counts it when there is some', () => {
+    const labels = (ci: Record<string, { date: string; protein?: number }>) => promisesFor({ ...base, target, checkIns: ci }).items.map(i => i.label);
+    expect(labels({})).not.toContain('Protein target');
+    expect(labels({ '2026-12-29': { date: '2026-12-29', protein: 180 } })).toContain('Protein target');
+  });
+});
