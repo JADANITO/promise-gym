@@ -28,8 +28,8 @@ export default defineConfig({
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      workbox: { importScripts: ['push-sw.js'], globPatterns: ['**/*.{js,css,html,svg,png}'] },
     }),
   ],
-  test: { environment: 'node' },
+  test: { environment: 'node', exclude: ['node_modules/**', 'server/**'] },
 });

@@ -1,0 +1,33 @@
+// Runs against `wrangler dev`: a pretend push service on this PC receives, decrypts and times each alert.
+import http from 'node:http';
+import { createECDH, randomBytes } from 'node:crypto';
+import * as ece from 'http_ece';
+const API = 'http://127.0.0.1:8787', SITE = 'http://localhost:5179';
+const phone = createECDH('prime256v1'); phone.generateKeys(); const auth = randomBytes(16);
+const got = []; let status = 201;
+http.createServer((q, r) => { const c = []; q.on('data', d => c.push(d)); q.on('end', () => {
+  got.push({ at: Date.now(), ttl: q.headers.ttl, topic: q.headers.topic, auth: q.headers.authorization?.slice(0, 10), msg: JSON.parse(ece.decrypt(Buffer.concat(c), { version: 'aes128gcm', privateKey: phone, authSecret: auth }).toString()) });
+  r.writeHead(status).end(); }); }).listen(9988);
+const id = randomBytes(16).toString('hex');
+const call = async (m, p, b, origin = SITE) => { const r = await fetch(API + p, { method: m, headers: { Origin: origin, 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) }); return [r.status, await r.json().catch(() => null)]; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const P = `/phone/${id}`;
+const sub = { endpoint: 'http://127.0.0.1:9988/x', keys: { p256dh: phone.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } };
+const log = (n, v) => console.log(n.padEnd(46), typeof v === 'string' ? v : JSON.stringify(v));
+log('other website refused', await call('GET', '/key', null, 'https://evil.example'));
+const k = await call('GET', '/key'), k2 = await call('GET', '/key'); log('same key twice', String(k[1].key === k2[1].key && k[1].key.length === 87));
+log('rest before signing up refused', await call('POST', P + '/rest', { id: 'a', inMs: 5000, title: 't', body: 'b' }));
+log('push address elsewhere refused', await call('PUT', P + '/sub', { ...sub, endpoint: 'https://example.com/x' }));
+log('sign up', await call('PUT', P + '/sub', sub));
+let t = Date.now(); await call('POST', P + '/rest', { id: 'r1', inMs: 6000, title: 'Rest over: next set', body: 'Leg Press · set 1 done' });
+await wait(7000); log('rest of 6 s arrived after (ms)', String(got[0] ? got[0].at - t : 'NEVER')); log('  what it said', got[0]);
+got.length = 0; await call('POST', P + '/rest', { id: 'r2', inMs: 4000, title: 'x', body: '' }); await call('DELETE', P + '/rest/r2'); await wait(5000); log('skipped rest sends nothing', String(got.length === 0));
+await call('POST', P + '/rest', { id: 'r3', inMs: 4000, title: 'x', body: 'three' }); await call('POST', P + '/rest', { id: 'r4', inMs: 6000, title: 'x', body: 'four' }); await call('DELETE', P + '/rest/r3'); await wait(7000);
+log('+15s and late cancel: only the new one', got.map(g => g.msg.body));
+got.length = 0; const n = new Date(Date.now() + 61000), hh = n.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }), d = n.toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+log('morning set for ' + hh, await call('PUT', P + '/morning', { time: hh, tz: 'Europe/London', gym: { [d]: 'Upper' }, quiet: [] }));
+await call('POST', P + '/rest', { id: 'r5', inMs: 3000, title: 'x', body: 'five' });
+await wait(66000); log('both arrive, morning on the minute', got.map(g => [g.msg.body, new Date(g.at).toISOString().slice(17, 23), g.ttl]));
+got.length = 0; status = 410; await call('POST', P + '/rest', { id: 'r6', inMs: 1500, title: 'x', body: '' }); await wait(2500);
+log('app removed from phone: forgotten', await call('POST', P + '/rest', { id: 'r7', inMs: 1500, title: 'x', body: '' }));
+process.exit();

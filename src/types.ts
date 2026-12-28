@@ -268,6 +268,10 @@ export interface Settings {
   timerSound: boolean;
   /** Seconds before the end of rest for the get-ready double beep; 0 = off. */
   restWarnSec?: number;
+  /** Alerts through the server (push.ts), for when Promise isn't on screen. */
+  pushOn?: boolean;
+  /** This phone's private id on the alert server. */
+  pushId?: string;
   /** The iPhone silent-switch tip was dismissed. */
   silentTipHidden?: boolean;
   anthropicKey?: string;

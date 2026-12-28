@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useStore } from '../data/store';
 import { LengthInput, NumberField, WeightInput } from '../components/ui';
 import { GET_READY, beep, download, notificationsSupported, reminderIcs, requestNotifications } from '../alerts';
+import { PUSH_SERVER, pushProblem, testPush, turnOffPush, turnOnPush } from '../push';
 import { addDays, ymd } from '../engine/dates';
 import { DAY_NAMES } from '../engine/schedule';
 import { PHASE_LABEL, planSnapshot } from '../data/plan';
@@ -13,6 +14,36 @@ import { PlateauSheet } from './Home';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/** Alerts from the server: rest over, and the morning reminder at the weigh-in time above. */
+function PhoneAlerts() {
+  const on = useStore(s => !!s.settings.pushOn && !!s.settings.pushId);
+  const time = useStore(s => s.settings.weighInTime);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const problem = pushProblem();
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true); setMsg(null);
+    try { setMsg(await fn()); } catch { setMsg("That didn't go through. Check your internet and try again."); } finally { setBusy(false); }
+  };
+  return (
+    <div className="stack">
+      <p className="small bold">Phone alerts {on && problem === 'none' ? '· on ✓' : ''}</p>
+      <p className="small muted">“Rest over: next set” while you're in another app, and a reminder every morning at {time} to weigh in and add yesterday's calories.</p>
+      {problem === 'homescreen' && <p className="small">First, open Promise from its icon on your Home Screen. iPhones only allow alerts from there. No icon yet? In Safari, tap Share, then Add to Home Screen.</p>}
+      {problem === 'unsupported' && <p className="small">This device can't receive alerts from web apps. An iPhone needs iOS 16.4 or later.</p>}
+      {problem === 'blocked' && <p className="small">Notifications are switched off for Promise. Turn them on in your iPhone's Settings → Notifications → Promise, then come back.</p>}
+      {problem === 'none' && !on && <button className="btn primary" disabled={busy} onClick={() => void run(async () => ((await turnOnPush()) === 'on' ? 'Alerts are on. Try the test.' : "You'll need to allow notifications for this to work."))}>{busy ? 'Turning on…' : 'Turn on phone alerts'}</button>}
+      {problem === 'none' && on && (
+        <div className="row">
+          <button className="btn sm grow" disabled={busy} onClick={() => void run(async () => { await testPush(); return 'Lock your phone now. It comes in 10 seconds.'; })}>Send a test</button>
+          <button className="btn sm ghost" disabled={busy} onClick={() => void run(async () => { await turnOffPush(); return 'Alerts are off.'; })}>Turn off</button>
+        </div>
+      )}
+      {msg && <p className="small" role="status">{msg}</p>}
+    </div>
+  );
+}
 
 export function SettingsScreen({ go }: { go: (r: string) => void }) {
   const s = useStore();
@@ -216,6 +247,7 @@ export function SettingsScreen({ go }: { go: (r: string) => void }) {
           </div>
           <div className="field grow"><label>at</label><input type="time" className="input" value={st.coachTime} onChange={e => set({ coachTime: e.target.value })} /></div>
         </div>
+        {PUSH_SERVER ? <PhoneAlerts /> : <>
         {notificationsSupported() && (
           <button className="btn" onClick={async () => setMsg((await requestNotifications()) ? 'Notifications on' : 'Notifications blocked — enable them in your browser settings')}>
             Enable notifications
@@ -227,6 +259,7 @@ export function SettingsScreen({ go }: { go: (r: string) => void }) {
         <div className="row wrap">
           <button className="btn sm grow" onClick={() => download('promise-weigh-in.ics', reminderIcs('Weigh in + yesterday\'s calories', st.weighInTime, 'Open Promise: weight, then yesterday\'s calories from MyFitnessPal.'), 'text/calendar')}>📅 Weigh-in</button>
         </div>
+        </>}
       </div>
 
       <h2 className="section-title">Cloud backup</h2>

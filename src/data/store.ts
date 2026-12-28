@@ -848,7 +848,7 @@ export const useStore = create<Store>()(
 
         exportData: () => {
           const d = pickData(getState());
-          return JSON.stringify({ app: 'promise', version: 3, exportedAt: new Date().toISOString(), data: { ...d, active: null, timer: null, settings: { ...d.settings, anthropicKey: undefined, gistToken: undefined } } }, null, 2);
+          return JSON.stringify({ app: 'promise', version: 3, exportedAt: new Date().toISOString(), data: { ...d, active: null, timer: null, settings: { ...d.settings, anthropicKey: undefined, gistToken: undefined, pushOn: undefined, pushId: undefined } } }, null, 2);
         },
         importData: json => {
           const parsed = JSON.parse(json);
@@ -856,11 +856,11 @@ export const useStore = create<Store>()(
           if (parsed?.app !== 'promise' || !data || !Array.isArray(data.sessions) || !Array.isArray(data.templates)) {
             throw new Error("That file isn't a Promise backup.");
           }
-          const { anthropicKey, gistToken, gistId } = getState().settings;
+          const { anthropicKey, gistToken, gistId, pushOn, pushId } = getState().settings;
           setState({
             ...initialData, ...data,
             profile: { ...initialData.profile, ...data.profile },
-            settings: { ...DEFAULT_SETTINGS, ...data.settings, anthropicKey, gistToken, gistId: data.settings?.gistId ?? gistId },
+            settings: { ...DEFAULT_SETTINGS, ...data.settings, anthropicKey, gistToken, pushOn, pushId, gistId: data.settings?.gistId ?? gistId },
             active: null, timer: null,
           });
         },

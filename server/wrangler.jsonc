@@ -1,0 +1,10 @@
+{
+  // The tiny server that sends Promise's alerts: rest timers and the morning reminder. Runs on Cloudflare's free plan.
+  "name": "promise-alerts",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "PHONE", "class_name": "Phone" }, { "name": "KEYS", "class_name": "Keys" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Phone", "Keys"] }],
+  "vars": { "SITES": "https://jadanito.github.io", "PUSH_HOSTS": "push.apple.com,fcm.googleapis.com,push.services.mozilla.com" }
+}

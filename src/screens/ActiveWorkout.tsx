@@ -4,6 +4,7 @@ import type { CableStation, LoggedSet, WorkoutSession } from '../types';
 import { ExercisePicker, NumberField, Sheet, WeightInput } from '../components/ui';
 import { fmtClock, fmtDuration, fmtLoad, fmtLoadShort, fmtW, uid } from '../format';
 import { GET_READY, beep, bookBeep, notify, unlockAudio, vibrate } from '../alerts';
+import { usePushState } from '../push';
 import { loadingText } from '../engine/warmup';
 import { SUPERSET_SWITCH_SEC } from '../engine/timecut';
 
@@ -595,6 +596,7 @@ export function RestTimerBar({ aboveNav = false }: { aboveNav?: boolean }) {
   const adjust = useStore(s => s.adjustTimer);
   const toggle = useStore(s => s.togglePauseTimer);
   const clear = useStore(s => s.clearTimer);
+  const pushState = usePushState(s => s.state);
   const [, force] = useState(0);
 
   const leftMs = timer.pausedLeft ?? Math.max(0, (timer.endAt ?? Date.now()) - Date.now());
@@ -620,7 +622,7 @@ export function RestTimerBar({ aboveNav = false }: { aboveNav?: boolean }) {
       vibrate();
       if (sound && !cancelBooked) beep();
       // Not when it's late: an iPhone freezes the app while you're away and only runs this once you're back.
-      if (document.visibilityState !== 'visible' && Date.now() < timer.endAt! + 5000) void notify('Rest over — next set', timer.label, 'rest-timer');
+      if (document.visibilityState !== 'visible' && Date.now() < timer.endAt! + 5000 && usePushState.getState().state !== 'booked') void notify('Rest over — next set', timer.label, 'rest-timer');
     };
     if (ms <= 0) { fire(); return; }
     const t = setTimeout(fire, ms);
@@ -657,6 +659,8 @@ export function RestTimerBar({ aboveNav = false }: { aboveNav?: boolean }) {
           <button className="btn sm" onClick={clear}>{done ? 'Close' : 'Skip'}</button>
         </div>
         <div className="progress"><div style={{ width: `${pct}%` }} /></div>
+        {!done && pushState === 'booked' && <p className="tiny muted">Phone alert set. You can use other apps.</p>}
+        {!done && pushState === 'failed' && <p className="tiny" style={{ color: 'var(--warn)' }}>The phone alert didn't go through. Keep Promise open for this one.</p>}
         {iPhone && sound && !tipHidden && (
           <p className="tiny muted">
             iPhone on silent? The beeps can't play. Flip the side switch to ring: with headphones in, they come through

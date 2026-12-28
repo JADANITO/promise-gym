@@ -17,6 +17,7 @@ import { addDays, minutesOf, ymd } from './engine/dates';
 import { ensureWeeklyTargets, weeklyCheckInDue } from './data/plan';
 import { backupToGist } from './data/backup';
 import { notify } from './alerts';
+import { syncPush, useRestPush } from './push';
 
 function useHashRoute(): [string, (r: string) => void] {
   const read = () => window.location.hash.replace(/^#\/?/, '') || 'home';
@@ -65,6 +66,9 @@ function useBackgroundChecks() {
       }
       s.tickPhases();
       ensureWeeklyTargets(useStore.getState());
+      void syncPush();
+      // With Promise on screen, Home already asks for these; a pop-up on opening the app only gets in the way.
+      const unseen = document.visibilityState !== 'visible' && !s.settings.pushOn;
       const now = new Date();
       const today = ymd(now);
       const min = now.getHours() * 60 + now.getMinutes();
@@ -72,12 +76,12 @@ function useBackgroundChecks() {
       const off = s.eventToday();
       const quiet = !!off && off.type !== 'sore'; // ill or away: no reminders
 
-      if (!quiet && min >= minutesOf(s.settings.weighInTime) && ci?.bodyweight == null && !ci?.weighInMissed && s.notified.weight !== today) {
+      if (unseen && !quiet && min >= minutesOf(s.settings.weighInTime) && ci?.bodyweight == null && !ci?.weighInMissed && s.notified.weight !== today) {
         s.markNotified('weight', today);
         const who = s.profile.name?.trim() || 'you';
         void notify(dayPart(now) === 'morning' ? 'Good morning — log your weight' : 'Did you weigh in this morning?', `Future ${who} weighs in every morning. One tap.`, 'weigh-in');
       }
-      if (!quiet && weeklyCheckInDue(s, today) && min >= 9 * 60 && s.notified.checkin !== today) {
+      if (unseen && !quiet && weeklyCheckInDue(s, today) && min >= 9 * 60 && s.notified.checkin !== today) {
         s.markNotified('checkin', today);
         void notify('Sunday check-in', "Waist, photos and next week's targets — 2 minutes.", 'checkin');
       }
@@ -146,6 +150,7 @@ export default function App() {
   const active = useStore(s => !!s.active);
   const resting = useStore(s => !!s.timer);
   useBackgroundChecks();
+  useRestPush();
 
   if (!onboarded) return <div className="app"><Setup first go={go} /></div>;
 
