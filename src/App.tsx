@@ -56,6 +56,19 @@ function useBackgroundChecks() {
         s.restartFromToday('2026-12-28');
         useStore.getState().setSettings({ restartsApplied: [...(s28.restartsApplied ?? []), AFTER_XMAS] });
       }
+      // Asked on 29 Dec 2026: Monday became a rest day, so Upper moves to Tuesday and Lower to Wednesday, that week only.
+      // Applied once, up to the Wednesday, and only while the split still has Upper and Lower on Monday and Tuesday.
+      const MOVED = 'moved-2026-12-29';
+      const sm = useStore.getState();
+      if (sm.settings.onboarded && !(sm.settings.restartsApplied ?? []).includes(MOVED) && ymd() >= '2026-12-29' && ymd() <= '2026-12-30') {
+        const nameOn = (day: number) => sm.templates.find(t => t.id === sm.settings.schedule[day])?.name ?? '';
+        if (/upper/i.test(nameOn(1)) && /lower/i.test(nameOn(2)) && !sm.settings.schedule[3]) {
+          sm.setOverride('2026-12-28', null);
+          sm.setOverride('2026-12-29', sm.settings.schedule[1]);
+          sm.setOverride('2026-12-30', sm.settings.schedule[2]);
+        }
+        useStore.getState().setSettings({ restartsApplied: [...(useStore.getState().settings.restartsApplied ?? []), MOVED] });
+      }
       // Asked on 14 Dec 2026: a workout started by mistake was stuck "in progress". Cleared once, on the first open
       // up to the 17th, and only if it was started before that request, so a real workout started later is never touched.
       const STUCK = 'discard-stuck-2026-12-14';
